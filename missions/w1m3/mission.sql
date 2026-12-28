@@ -89,6 +89,7 @@ HAVING count(*) >= 30;
 -- 1-4. 비즈니스 질문: 매장별 활성 고객 수, 대여 건수, 매출은 얼마인가?
 -- 사용한 테이블: store, inventory, rental, customer, payment
 -- 매장 기준: 대여한 재고(inventory)가 있는 매장
+-- 활성 고객 수: 그 매장의 재고를 한 번이라도 빌린 활성 고객 수 (매장에 소속된 고객 수가 아님)
 SELECT
     s.store_id,
     COUNT(DISTINCT CASE WHEN c.active = 1 THEN c.customer_id END) AS active_customers,
