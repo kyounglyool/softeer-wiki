@@ -17,7 +17,7 @@
 | VM | UTM에 Ubuntu Server 26.04.1 LTS (ARM64), vCPU 2 / 메모리 4GB / 디스크 20GB |
 | 네트워크 | UTM Shared Network(NAT) 하나, 포트포워딩 없음. 호스트에서 VM IP로 SSH(22)·MySQL(3306) 접속 |
 | MySQL | 8.4.13, `softeer` DB와 그 DB에만 권한이 있는 `softeer_user`, root는 원격 접속 불가 |
-| 노트북 | `W1M2.ipynb`: 테이블 생성, CRUD, 트랜잭션. 코드 셀 20개가 모두 실행된 상태이고 오류 없음 |
+| 노트북 | `W1M2.ipynb`: 테이블 생성, CRUD, 트랜잭션, 보너스 3개. 코드 셀 24개가 모두 실행된 상태이고 오류 없음 |
 | 작업 방식 | 무엇을 어떻게 할지는 내가 정했고, 명령 실행과 코드 작성은 AI(Claude Code)에게 시켰다. 구분은 [6장](#6-작업-방식-결정은-내가-실행은-ai가)에 적었다 |
 
 **제출 파일**
@@ -282,6 +282,20 @@ cp .env.example .env          # 실제 접속 정보로 채운다
 | 같은 작업을 autocommit ON으로 | 주문 건수 12 → 13. 첫 번째 INSERT가 이미 커밋되어 남음 |
 | `' OR '1'='1` 입력 | 바인딩에서는 문자열 값으로 취급되어 아무도 조회되지 않음 |
 
+### 보너스
+
+세 가지 모두 노트북의 8~10절에 실행 결과와 함께 있다.
+
+| 보너스 | 한 일 | 결과 |
+|---|---|---|
+| SQL Injection 재현 | 입력 `' OR '1'='1`을 f-string으로 조립한 쿼리와 `%s` 바인딩 쿼리에 각각 넣었다. | 조립한 쿼리는 회원 6명 전부 조회, 바인딩은 0건 |
+| `mysqldump` 백업과 복원 | `softeer`를 덤프해서 새 DB `softeer_restore`에 복원했다. | `member` 6행, `orders` 12행으로 같고 `CHECKSUM TABLE` 값도 원본과 같다 |
+| 재부팅 후 자동 시작 | VM을 재부팅하고 MySQL을 직접 켜지 않은 채 확인했다. | 부팅 8초 뒤에 `active`. `is-enabled`는 `enabled` |
+
+- SQL Injection 재현의 취약한 쿼리는 재현을 위해 일부러 f-string으로 조립한 것이다. 그 밖의 쿼리는 모두 바인딩을 쓴다.
+- 백업과 복원은 root 권한이 필요해서(`softeer_user`는 새 DB를 만들 수 없다) 노트북 셀이 ssh로 VM에 접속해 `sudo`로 실행한다. 호스트의 `~/.ssh/config`에 `softeer-vm` 항목이 있어야 이 셀이 동작한다.
+- 재부팅 전 부팅 시각은 `07:09:22`, 재부팅 후는 `08:37:57`, MySQL이 실행 상태가 된 시각은 `08:38:06`이다(모두 UTC).
+
 ### 회원 삭제 방법: soft delete
 
 외래키 제약을 지키면서 회원을 삭제하는 방법으로 **탈퇴 일시 컬럼(`member.deleted_at`)을 쓰는 soft delete**를 골랐다. 회원 행을 지우지 않고 `deleted_at`에 탈퇴 일시를 기록하며, 활동 중인 회원은 `deleted_at IS NULL`로 조회한다.
@@ -392,6 +406,7 @@ AI의 초안과 달라진 점: 이름과 상품명은 `VARCHAR(50)`, `VARCHAR(10
 - **설치 중 문제 해결**: 화면이 나오지 않던 문제(5장 1번)와 재부팅 후 설치 화면이 다시 뜬 문제(5장 2번)의 원인 확인과 수정.
 - **MySQL 설치와 설정**: `apt` 설치, `mysql_secure_installation`, `softeer` DB와 사용자 생성, `bind-address` 변경, 접속 확인. AI가 ssh로 VM에 접속해서 실행했고, 3장의 명령어는 그때 실제로 실행된 명령이다.
 - **노트북과 README 작성**: `W1M2.ipynb`의 코드와 설명, 이 README의 초안.
+- **보너스**: SQL Injection 재현 코드, `mysqldump` 백업·복원 명령, 재부팅 후 확인 명령은 내가 준 것이다. AI가 테이블과 DB 이름을 이 환경에 맞게 고쳐 노트북에 넣고 실행했다. VM 재부팅도 AI가 ssh로 실행했다.
 
 ### AI가 정한 세부 사항
 
