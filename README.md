@@ -8,3 +8,4 @@
 
 ## 미션
 - [W1M1](missions/w1m1.md)
+- [W1M2](missions/w1m2.md)

@@ -1,0 +1,5 @@
+jupyterlab
+pandas
+PyMySQL
+cryptography
+python-dotenv
