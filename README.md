@@ -2,6 +2,7 @@
 
 ## 회고
 - [2026-12-28](retrospective/2026-12-28.md)
+- [2026-12-29](retrospective/2026-12-29.md)
 
 ## TIL
 - [데이터 모델링](til/data-modeling.md)
