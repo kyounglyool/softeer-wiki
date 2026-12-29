@@ -119,6 +119,16 @@ INNER JOIN은 대여 기록이 있는 고객만 남겨서 미대여 고객이 �
 | 매출 | 67,406.56 | 67,406.56 | 0 |
 | 결제 건수 | 16,044 | 16,044 | 0 |
 
+- **정상인 근거:** 카테고리가 정확히 하나가 아닌 영화를 찾았다. 결과는 **0건**이다. 카테고리가 여러 개인 영화도, 없는 영화도 없다는 뜻이다.
+
+```sql
+SELECT film.film_id, COUNT(film_category.category_id) AS category_cnt
+FROM film
+         LEFT JOIN film_category ON film.film_id = film_category.film_id
+GROUP BY film.film_id
+HAVING COUNT(film_category.category_id) != 1;
+```
+
 - **이상이 발견되면:** 합이 전체보다 크면 카테고리가 여러 개인 영화를, 작으면 카테고리가 없는 영화를 찾는다. 대표 카테고리를 정하거나 "미분류"로 따로 표시하는 등 처리 기준을 정한 뒤 지표를 쓴다.
 
 ### 3-2. 등급별 매출과 고객 수의 합 = 전체 (2-2 검증)
@@ -131,5 +141,15 @@ INNER JOIN은 대여 기록이 있는 고객만 남겨서 미대여 고객이 �
 |---|---|---|---|
 | 매출 | 67,406.56 | 67,406.56 | 0 |
 | 고객 수 | 599 | 599 | 0 |
+
+- **정상인 근거:** 결제 이력이 없는 고객을 찾았다. 결과는 **0건**이다. `payment`에서 시작해도 빠지는 고객이 없다는 뜻이다.
+
+```sql
+SELECT c.customer_id, c.first_name, c.last_name, c.email
+FROM customer AS c
+LEFT JOIN payment AS p
+  ON c.customer_id = p.customer_id
+WHERE p.payment_id IS NULL;
+```
 
 - **이상이 발견되면:** 결제 이력이 없는 고객이 있다면 결제액 0원으로 보고 LIGHT에 넣을지, 등급 없이 따로 표시할지 정한 뒤 지표를 쓴다.
