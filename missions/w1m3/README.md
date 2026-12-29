@@ -2,7 +2,7 @@
 
 > 작성 중. STEP 3과 보너스까지 작성했다. 실행 결과 캡처와 가장 어려웠던 쿼리 설명은 아직이다.
 
-쿼리는 [`mission.sql`](mission.sql)에, 보너스 쿼리는 [`bonus.sql`](bonus.sql)에 문제 순서대로 있다.
+쿼리는 보너스까지 모두 [`mission.sql`](mission.sql)에 있다.
 
 ## 1. 테이블별 그레인
 
