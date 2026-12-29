@@ -102,3 +102,62 @@ LEFT JOIN rental AS r    ON i.inventory_id = r.inventory_id
 LEFT JOIN customer AS c  ON r.customer_id = c.customer_id
 LEFT JOIN payment AS p   ON r.rental_id = p.rental_id
 GROUP BY s.store_id;
+
+-- ============================================================
+-- 5. STEP 2 - 서브쿼리, CTE, 조건부 로직
+-- ============================================================
+
+-- 2-1. 비즈니스 질문: 고객이 자신의 평균 결제액보다 크게 결제한 내역은 무엇인가?
+-- 사용한 테이블: payment
+WITH customer_avg AS (SELECT AVG(amount) AS avg_amount, customer_id
+                      FROM payment
+                      GROUP BY payment.customer_id)
+SELECT payment.customer_id, payment.payment_id, payment_date, amount, avg_amount
+FROM payment
+         JOIN customer_avg ON payment.customer_id = customer_avg.customer_id
+WHERE customer_avg.avg_amount < amount;
+
+-- 2-2. 비즈니스 질문: 총 결제액 등급별 고객 수와 매출은 얼마인가?
+-- 사용한 테이블: payment
+-- 등급 기준: VIP 150 이상, NORMAL 75 이상, LIGHT 75 미만
+WITH customer_summarize AS (SELECT SUM(amount) AS total,
+                                   customer_id,
+                                   CASE
+                                       WHEN SUM(amount) >= 150 THEN 'VIP'
+                                       WHEN SUM(amount) >= 75 THEN 'NORMAL'
+                                       ELSE 'LIGHT'
+                                       END     AS customer_type
+                            FROM payment
+                            GROUP BY payment.customer_id)
+SELECT customer_type, COUNT(*) AS total_cnt, SUM(total) AS total_amount
+FROM customer_summarize
+GROUP BY customer_type;
+
+-- 2-3. 비즈니스 질문: 매장별 월 매출은 전월보다 얼마나 늘거나 줄었는가?
+-- 사용한 테이블: store, inventory, rental, payment
+-- prev_ym: LAG가 실제로 비교한 월. 빈 달이 있으면 바로 전월이 아닐 수 있다
+WITH store_payments AS (SELECT store.store_id AS store_id, DATE_FORMAT(payment_date, '%Y-%m') AS ym, amount
+                        FROM store
+                                 JOIN sakila.inventory i ON store.store_id = i.store_id
+                                 JOIN sakila.rental r ON i.inventory_id = r.inventory_id
+                                 JOIN sakila.payment p ON r.rental_id = p.rental_id)
+SELECT store_id,
+       ym,
+       SUM(amount) AS total_amount,
+       LAG(SUM(amount)) OVER (
+           PARTITION BY store_id
+           ORDER BY ym
+           )
+                   AS prev_total_amount,
+       SUM(amount) - LAG(SUM(amount)) OVER (
+           PARTITION BY store_id
+           ORDER BY ym
+           )
+                   AS diff_amount,
+       LAG(ym) OVER (
+           PARTITION BY store_id
+           ORDER BY ym
+           )
+                   AS prev_ym
+FROM store_payments
+GROUP BY store_id, ym;
