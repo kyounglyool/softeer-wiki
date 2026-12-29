@@ -4,7 +4,6 @@ USE sakila;
 -- 1. 데이터 확인
 -- ============================================================
 
--- 8개 테이블의 행 수
 SELECT 'customer' AS table_name, COUNT(*) AS row_count FROM customer
 UNION ALL SELECT 'rental', COUNT(*) FROM rental
 UNION ALL SELECT 'payment', COUNT(*) FROM payment
@@ -18,7 +17,6 @@ UNION ALL SELECT 'store', COUNT(*) FROM store;
 -- 2. 데이터 관계와 그레인 파악
 -- ============================================================
 
--- NULL을 허용하는 연결 컬럼과 날짜 컬럼의 실제 NULL 개수
 SELECT 'rental.return_date' AS column_name, COUNT(*) AS total_rows, SUM(return_date IS NULL) AS null_count FROM rental
 UNION ALL SELECT 'film.original_language_id', COUNT(*), SUM(original_language_id IS NULL) FROM film
 UNION ALL SELECT 'film.release_year', COUNT(*), SUM(release_year IS NULL) FROM film
@@ -73,7 +71,6 @@ LEFT JOIN rental AS r
   ON c.customer_id = r.customer_id
 WHERE r.rental_id IS NULL;
 
--- 1-2 확인. 위 결과가 0건인 이유: 전체 고객 수와 대여 이력이 있는 고객 수를 비교
 SELECT (SELECT COUNT(*) FROM customer) AS total_customers,
        (SELECT COUNT(DISTINCT customer_id) FROM rental) AS customers_with_rental;
 
@@ -88,8 +85,6 @@ HAVING count(*) >= 30;
 
 -- 1-4. 비즈니스 질문: 매장별 활성 고객 수, 대여 건수, 매출은 얼마인가?
 -- 사용한 테이블: store, inventory, rental, customer, payment
--- 매장 기준: 대여한 재고(inventory)가 있는 매장
--- 활성 고객 수: 그 매장의 재고를 한 번이라도 빌린 활성 고객 수 (매장에 소속된 고객 수가 아님)
 SELECT
     s.store_id,
     COUNT(DISTINCT CASE WHEN c.active = 1 THEN c.customer_id END) AS active_customers,
@@ -119,7 +114,6 @@ WHERE customer_avg.avg_amount < amount;
 
 -- 2-2. 비즈니스 질문: 총 결제액 등급별 고객 수와 매출은 얼마인가?
 -- 사용한 테이블: payment
--- 등급 기준: VIP 150 이상, NORMAL 75 이상, LIGHT 75 미만
 WITH customer_summarize AS (SELECT SUM(amount) AS total,
                                    customer_id,
                                    CASE
@@ -135,7 +129,6 @@ GROUP BY customer_type;
 
 -- 2-3. 비즈니스 질문: 매장별 월 매출은 전월보다 얼마나 늘거나 줄었는가?
 -- 사용한 테이블: store, inventory, rental, payment
--- prev_ym: LAG가 실제로 비교한 월. 빈 달이 있으면 바로 전월이 아닐 수 있다
 WITH store_payments AS (SELECT store.store_id AS store_id, DATE_FORMAT(payment_date, '%Y-%m') AS ym, amount
                         FROM store
                                  JOIN sakila.inventory i ON store.store_id = i.store_id
@@ -161,3 +154,55 @@ SELECT store_id,
                    AS prev_ym
 FROM store_payments
 GROUP BY store_id, ym;
+
+-- ============================================================
+-- 6. STEP 3 - 검증 쿼리
+-- ============================================================
+
+-- 3-1. 카테고리별 매출의 합과 전체 매출 비교 (1-1 검증)
+WITH category_summarize AS (SELECT film_category.category_id,
+                                   SUM(payment.amount) AS revenue,
+                                   COUNT(*) AS cnt
+                            FROM film_category
+                                     JOIN inventory ON inventory.film_id = film_category.film_id
+                                     JOIN rental ON rental.inventory_id = inventory.inventory_id
+                                     JOIN payment ON payment.rental_id = rental.rental_id
+                            GROUP BY film_category.category_id)
+SELECT SUM(revenue) AS category_total,
+       (SELECT SUM(amount) FROM payment) AS payment_total,
+       SUM(revenue) - (SELECT SUM(amount) FROM payment) AS diff_amount,
+       SUM(cnt) AS category_cnt,
+       (SELECT COUNT(*) FROM payment) AS payment_cnt
+FROM category_summarize;
+
+SELECT film.film_id, COUNT(film_category.category_id) AS category_cnt
+FROM film
+         LEFT JOIN film_category ON film.film_id = film_category.film_id
+GROUP BY film.film_id
+HAVING COUNT(film_category.category_id) != 1;
+
+-- 3-2. 등급별 매출과 고객 수의 합과 전체 비교 (2-2 검증)
+WITH customer_summarize AS (SELECT SUM(amount) AS total,
+                                   customer_id,
+                                   CASE
+                                       WHEN SUM(amount) >= 150 THEN 'VIP'
+                                       WHEN SUM(amount) >= 75 THEN 'NORMAL'
+                                       ELSE 'LIGHT'
+                                       END AS customer_type
+                            FROM payment
+                            GROUP BY payment.customer_id),
+     type_summarize AS (SELECT customer_type, COUNT(*) AS total_cnt, SUM(total) AS total_amount
+                        FROM customer_summarize
+                        GROUP BY customer_type)
+SELECT SUM(total_amount) AS type_total,
+       (SELECT SUM(amount) FROM payment) AS payment_total,
+       SUM(total_amount) - (SELECT SUM(amount) FROM payment) AS diff_amount,
+       SUM(total_cnt) AS type_customer_cnt,
+       (SELECT COUNT(*) FROM customer) AS customer_cnt
+FROM type_summarize;
+
+SELECT c.customer_id, c.first_name, c.last_name, c.email
+FROM customer AS c
+LEFT JOIN payment AS p
+  ON c.customer_id = p.customer_id
+WHERE p.payment_id IS NULL;
