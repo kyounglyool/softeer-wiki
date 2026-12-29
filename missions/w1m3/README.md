@@ -1,6 +1,6 @@
 # W1M3 - Sakila 데이터로 지표 만들기
 
-> 작성 중. STEP 3과 보너스까지 작성했다. 실행 결과 캡처와 가장 어려웠던 쿼리 설명은 아직이다.
+> 작성 중. STEP 3과 보너스까지 작성했다. 2-1에서 CTE를 고른 이유와 가장 어려웠던 쿼리 설명은 아직이다.
 
 쿼리는 보너스까지 모두 [`mission.sql`](mission.sql)에 있다.
 
@@ -194,3 +194,17 @@ WHERE p.payment_id IS NULL;
 | 4 | `film` (f) | eq_ref | `PRIMARY` | `PRIMARY` | 1 |
 
 네 테이블 모두 인덱스를 사용한다. `c`, `i`, `f`는 PK 인덱스, `r`은 보조 인덱스이다. `customer_id = 1` 조건으로 고객 1행을 먼저 읽고, 그 고객의 대여를 찾은 다음, 대여마다 재고와 영화를 한 행씩 찾는다.
+
+## 6. 실행 결과 캡처
+
+DataGrip에서 실행한 결과이다. 행이 많은 결과는 앞부분만 보인다.
+
+| 문제 | 구분 | 캡처 |
+|---|---|---|
+| 1-2 | 검증 | [전체 고객 수와 대여한 고객 수 비교](result/step1-2-all-customers-rented.png) |
+| 1-3 | 핵심 | [30회 이상 대여한 고객](result/step1-3-customers-30-plus-rentals.png) |
+| 1-4 | 핵심 | [매장별 지표](result/step1-4-store-metrics.png) |
+| 2-1 | 핵심 | [고객별 평균보다 큰 결제](result/step2-1-payments-above-customer-average.png) |
+| 2-2 | 핵심 | [고객 등급별 고객 수와 매출](result/step2-2-customer-tier-sales.png) |
+| 2-3 | 핵심 | [매장별 월 매출과 증감액](result/step2-3-monthly-sales-by-store.png) |
+| 3-1 | 검증 | [카테고리별 매출의 합과 전체 매출 비교](result/step3-1-category-total-equals-payment-total.png) |
