@@ -129,20 +129,23 @@ GROUP BY customer_type;
 
 -- 2-3. 비즈니스 질문: 매장별 월 매출은 전월보다 얼마나 늘거나 줄었는가?
 -- 사용한 테이블: store, inventory, rental, payment
-WITH store_payments AS (SELECT store.store_id AS store_id, DATE_FORMAT(payment_date, '%Y-%m') AS ym, amount
-                        FROM store
-                                 JOIN sakila.inventory i ON store.store_id = i.store_id
-                                 JOIN sakila.rental r ON i.inventory_id = r.inventory_id
-                                 JOIN sakila.payment p ON r.rental_id = p.rental_id)
+WITH monthly_sales AS (SELECT store.store_id AS store_id,
+                              DATE_FORMAT(payment_date, '%Y-%m') AS ym,
+                              SUM(amount) AS total_amount
+                       FROM store
+                                JOIN sakila.inventory i ON store.store_id = i.store_id
+                                JOIN sakila.rental r ON i.inventory_id = r.inventory_id
+                                JOIN sakila.payment p ON r.rental_id = p.rental_id
+                       GROUP BY store.store_id, ym)
 SELECT store_id,
        ym,
-       SUM(amount) AS total_amount,
-       LAG(SUM(amount)) OVER (
+       total_amount,
+       LAG(total_amount) OVER (
            PARTITION BY store_id
            ORDER BY ym
            )
                    AS prev_total_amount,
-       SUM(amount) - LAG(SUM(amount)) OVER (
+       total_amount - LAG(total_amount) OVER (
            PARTITION BY store_id
            ORDER BY ym
            )
@@ -152,8 +155,7 @@ SELECT store_id,
            ORDER BY ym
            )
                    AS prev_ym
-FROM store_payments
-GROUP BY store_id, ym;
+FROM monthly_sales;
 
 -- ============================================================
 -- 6. STEP 3 - 검증 쿼리
